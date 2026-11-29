@@ -3,127 +3,353 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Видео → ASCII</title>
+<title>Видео, фото, GIF → ASCII</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#f4f4f2;--fg:#1a1a1a;--card:#fff;--mut:#666;--line:#d8d8d4;--acc:#16844a;--accfg:#fff;color-scheme:light}
+--bg:#f4f4f2;--fg:#1a1a1a;--card:#fff;--mut:#666;--line:#d8d8d4;--acc:#16844a;--accfg:#fff;--ink:#222;color-scheme:light}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0f0e;--fg:#e8ebe8;--card:#171917;--mut:#9aa09a;--line:#2a2d2a;--acc:#ff4081;--accfg:#06200f;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0e0f0e;--fg:#e8ebe8;--card:#171917;--mut:#9aa09a;--line:#2a2d2a;--acc:#ff4081;--accfg:#06200f;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0f0e;--fg:#e8ebe8;--card:#171917;--mut:#9aa09a;--line:#2a2d2a;--acc:#fff;--accfg:#1a0610;--ink:#f2f2f2;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e0f0e;--fg:#e8ebe8;--card:#171917;--mut:#9aa09a;--line:#2a2d2a;--acc:#fff;--accfg:#1a0610;--ink:#f2f2f2;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:960px;margin:0 auto;padding:16px}
+main{max-width:1000px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:4px 0 12px}
 .stage{background:#000;border-radius:12px;min-height:200px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 canvas{max-width:100%;height:auto;display:block}
-#hint{position:absolute;color:#ff4081;text-align:center;padding:16px;font-family:ui-monospace,Menlo,Consolas,monospace}
+#hint{position:absolute;color:#fff;text-align:center;padding:16px;font-family:ui-monospace,Menlo,Consolas,monospace}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
-select,input[type=range]{width:100%}
-select{padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit}
+select,input[type=range],input[type=text]{width:100%}
+input[type=range]{accent-color:var(--ink)}
+select,input[type=text]{padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 button,.btn{background:var(--acc);color:var(--accfg);border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
 button.alt{background:transparent;color:var(--fg);border:1px solid var(--line)}
+a.btn{display:inline-block;text-decoration:none;margin-top:12px}
 #res{width:100%;margin-top:12px;border-radius:12px;background:#000}
 .note{color:var(--mut);font-size:14px;margin:8px 0 0}
 </style>
 </head>
 <body>
 <main>
-<h1>Видео → ASCII</h1>
-<div class="stage" id="stage">
+<h1>Видео, фото, GIF → ASCII</h1>
+<div class="stage">
   <canvas id="out" width="2" height="2"></canvas>
-  <div id="hint">Выбери видео или перетащи файл сюда.<br>Файл остаётся у тебя в браузере.</div>
+  <div id="hint">Выбери видео, фото или GIF или перетащи файл сюда.<br>Файл остаётся у тебя в браузере.</div>
 </div>
 <div class="panel">
   <div class="row" style="grid-column:1/-1">
-    <label class="btn">Выбрать видео<input id="file" type="file" accept="video/*" hidden></label>
+    <label class="btn">Выбрать файл<input id="file" type="file" accept="video/*,image/*" hidden></label>
     <button class="alt" id="pp">Пауза</button>
     <button class="alt" id="rec">Записать ASCII-видео</button>
+    <button class="alt" id="png">Сохранить PNG</button>
   </div>
-  <label class="f">Колонки: <span id="cv">100</span><input id="cols" type="range" min="40" max="220" value="100"></label>
-  <label class="f">Контраст: <span id="ctv">1.3</span><input id="con" type="range" min="0.5" max="3" step="0.1" value="1.3"></label>
-  <label class="f">Символы<select id="set">
-    <option value="std">Классика  .:-=+*#%@</option>
+  <label class="f">Стиль<select id="style">
+    <option value="r">Растр (точки, как на печати)</option>
+    <option value="s">Символы</option></select></label>
+  <label class="f" data-s="r">Растр<select id="algo">
+    <option value="f">Флойд–Стейнберг (мягкий)</option>
+    <option value="a">Аткинсон (контрастный)</option>
+    <option value="b">Упорядоченный (без мерцания)</option></select></label>
+  <label class="f" data-s="s">Символы<select id="set">
+    <option value="det">Детальные</option>
+    <option value="detblk">Детальные + блоки</option>
+    <option value="all">Все символы (буквы, математика, значки)</option>
+    <option value="brl">Брайль (самый плавный)</option>
+    <option value="std">Математические .:-=+*#%@</option>
     <option value="blk">Блоки ░▒▓█</option>
-    <option value="fine">Детальные</option>
-    <option value="bin">Бинарные 0 1</option></select></label>
+    <option value="lat">Латиница</option>
+    <option value="cyr">Кириллица</option>
+    <option value="grk">Греческий</option>
+    <option value="kat">Японская катакана</option>
+    <option value="kor">Корейский хангыль</option>
+    <option value="ara">Арабский</option>
+    <option value="heb">Иврит</option>
+    <option value="bin">Бинарные 0 1</option>
+    <option value="custom">Свои символы…</option></select>
+    <input id="own" type="text" placeholder="впиши буквы или слово" hidden></label>
+  <label class="f"><span>Колонки: <b id="cv">240</b></span><input id="cols" type="range" min="40" max="400" value="240"></label>
+  <label class="f"><span>Контраст: <b id="ctv">1</b></span><input id="con" type="range" min="0.5" max="3" step="0.1" value="1"></label>
+  <label class="f"><span>Яркость: <b id="bv">0</b></span><input id="bri" type="range" min="-0.5" max="0.5" step="0.05" value="0"></label>
+  <label class="f"><span>Свечение: <b id="lv">0</b>%</span><input id="glo" type="range" min="0" max="100" value="0"></label>
   <label class="f">Цвет<select id="col">
+    <option value="#f2f2f2">Белый</option>
     <option value="#3dff7a">Хакерский зелёный</option>
     <option value="#ffb000">Янтарный</option>
-    <option value="#f2f2f2">Белый</option>
     <option value="orig">Цвета видео</option></select></label>
   <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input id="inv" type="checkbox"> Инверсия яркости</label>
 </div>
-<p class="note" id="note">Запись идёт в реальном времени: нажми кнопку, дождись конца ролика, ниже появится плеер.</p>
+<p class="note">«Растр» превращает картинку в чёрно-белые точки: тени передаются густотой точек, как в старой печати и на первых компьютерах. «Флойд–Стейнберг» передаёт больше полутонов, «Аткинсон» даёт чистые белые и чёрные области. «Символы» рисует буквами и значками. Колонок больше, значит мельче точки.</p>
+<p class="note" id="note">Запись идёт в реальном времени: нажми кнопку, дождись конца, ниже появится плеер.</p>
 <video id="res" controls hidden></video>
+<a id="dl" class="btn" download="ascii.webm" hidden>Скачать видео</a>
 </main>
 <script>
 const $=id=>document.getElementById(id);
+const FONT='ui-monospace,Menlo,Consolas,monospace',FS=14,PX=4;
+const DET='.\'`^",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$';
+const SETS={
+  det:DET,detblk:DET+'░▒▓█',
+  brl:Array.from({length:255},(_,i)=>String.fromCharCode(0x2801+i)).join(''),
+  std:'.:-=+*#%@',blk:'░▒▓█',
+  lat:'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  cyr:'абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЭЮЯ',
+  grk:'αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ',
+  kat:'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン',
+  kor:'가나다라마바사아자차카타파하',
+  ara:'ابتثجحخدذرزسشصضطظعغفقكلمنهوي',
+  heb:'אבגדהוזחטיכלמנסעפצקרשת',
+  bin:'01'
+};
+const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>String.fromCharCode(a+i)).join('');
+SETS.all=rng(33,126)+rng(0xC0,0xFF)+rng(0x391,0x3A1)+rng(0x3A3,0x3C9)+rng(0x410,0x44F)+'Ёё'+rng(0x2190,0x22FF)+rng(0x2500,0x257F)+rng(0x25A0,0x25FF)+rng(0x3041,0x3096)+rng(0x30A1,0x30FA)+rng(0x5D0,0x5EA)+rng(0x621,0x64A)+SETS.kor+SETS.brl;
+const mx=document.createElement('canvas').getContext('2d');mx.font=FS+'px '+FONT;
+const CW=mx.measureText('M').width,CH=FS*1.1;
+const cache={};
+function buildRamp(chars){ // символы по плотности: от лёгких к плотным
+  const c=document.createElement('canvas');c.width=c.height=32;
+  const x=c.getContext('2d',{willReadFrequently:true});
+  x.font='26px '+FONT;x.textAlign='center';x.textBaseline='middle';x.fillStyle='#000';
+  const arr=[];
+  for(const ch of new Set([...chars])){
+    if(ch.trim()==='')continue;
+    x.clearRect(0,0,32,32);x.fillText(ch,16,17,30);
+    const d=x.getImageData(0,0,32,32).data;let s=0;
+    for(let i=3;i<d.length;i+=4)s+=d[i];
+    if(s>0)arr.push([ch,s]);
+  }
+  if(!arr.length)arr.push(['#',1]);
+  arr.sort((a,b)=>a[1]-b[1]);
+  const max=arr[arr.length-1][1];
+  return {c:arr.map(a=>a[0]),d:arr.map(a=>a[1]/max)};
+}
+function getRamp(){
+  const k=$('set').value,s=k==='custom'?($('own').value||'#'):SETS[k],key=k+s;
+  return cache[key]||(cache[key]=buildRamp(s));
+}
+function pick(R,L){
+  let lo=0,hi=R.d.length-1;
+  while(lo<hi){const m=(lo+hi)>>1;if(R.d[m]>=L)hi=m;else lo=m+1;}
+  return lo;
+}
+function blur(a,w,h,rx,ry){
+  const t=new Float32Array(w*h),o=new Float32Array(w*h),nx=2*rx+1,ny=2*ry+1;
+  for(let y=0;y<h;y++){
+    let s=0;for(let x=-rx;x<=rx;x++)s+=a[y*w+Math.min(w-1,Math.max(0,x))];
+    for(let x=0;x<w;x++){t[y*w+x]=s/nx;s+=a[y*w+Math.min(w-1,x+rx+1)]-a[y*w+Math.max(0,x-rx)];}
+  }
+  for(let x=0;x<w;x++){
+    let s=0;for(let y=-ry;y<=ry;y++)s+=t[Math.min(h-1,Math.max(0,y))*w+x];
+    for(let y=0;y<h;y++){o[y*w+x]=s/ny;s+=t[Math.min(h-1,y+ry+1)*w+x]-t[Math.max(0,y-ry)*w+x];}
+  }
+  return o;
+}
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const BAYER=(()=>{let m=[0],n=1;while(n<8){const k=n*2,nm=new Array(k*k);
+  for(let y=0;y<k;y++)for(let x=0;x<k;x++)nm[y*k+x]=m[(y%n)*n+(x%n)]*4+[[0,2],[3,1]][Math.floor(y/n)][Math.floor(x/n)];
+  m=nm;n=k;}return m;})();
+// Дизеринг: каждый пиксель становится либо чёрным, либо белым, а ошибка уходит соседям
+function dither(v,W,H,algo){
+  const o=new Uint8Array(W*H);
+  if(algo==='b'){
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;o[i]=v[i]>(BAYER[(y&7)*8+(x&7)]+0.5)/64*255?1:0;}
+    return o;
+  }
+  const at=algo==='a';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,old=v[i],nw=old<128?0:255,e=old-nw;o[i]=nw?1:0;
+    if(at){
+      const q=e/8;
+      if(x+1<W)v[i+1]+=q;if(x+2<W)v[i+2]+=q;
+      if(y+1<H){if(x>0)v[i+W-1]+=q;v[i+W]+=q;if(x+1<W)v[i+W+1]+=q;}
+      if(y+2<H)v[i+2*W]+=q;
+    }else{
+      if(x+1<W)v[i+1]+=e*7/16;
+      if(y+1<H){if(x>0)v[i+W-1]+=e*3/16;v[i+W]+=e*5/16;if(x+1<W)v[i+W+1]+=e/16;}
+    }
+  }
+  return o;
+}
+
 const v=document.createElement('video');v.muted=true;v.playsInline=true;v.loop=true;
+const im=new Image();im.style.cssText='position:fixed;left:0;top:0;width:8px;height:8px;opacity:0.01;pointer-events:none';document.body.appendChild(im);
+im.onload=()=>{changed=true;};
+im.onerror=()=>{$('hint').style.display='';$('hint').textContent='Не удалось открыть изображение. Попробуй JPG, PNG, WebP или GIF.';};
 const out=$('out'),ctx=out.getContext('2d');
 const samp=document.createElement('canvas'),sctx=samp.getContext('2d',{willReadFrequently:true});
-const sets={std:' .:-=+*#%@',blk:' ░▒▓█',fine:' .,:;i1tfLCG08@',bin:' 01'};
-const FS=14;sctx.font=FS+'px monospace';
-let last=-1;
-function draw(){
-  requestAnimationFrame(draw);
-  if(!v.videoWidth||v.readyState<2)return;
-  const t=v.currentTime;
-  const cols=+$('cols').value;
-  const rows=Math.max(1,Math.round(cols*v.videoHeight/v.videoWidth*0.5));
-  const cw=sctx.measureText('M').width,ch=FS*1.1;
-  if(t===last&&samp.width===cols&&samp.height===rows&&!changed)return;
-  last=t;changed=false;
-  if(samp.width!==cols||samp.height!==rows){samp.width=cols;samp.height=rows;sctx.font=FS+'px monospace';}
-  const W=Math.round(cols*cw),H=Math.round(rows*ch);
-  if(out.width!==W||out.height!==H)out.width=W,out.height=H;
-  sctx.drawImage(v,0,0,cols,rows);
-  const d=sctx.getImageData(0,0,cols,rows).data;
-  const chars=sets[$('set').value],n=chars.length-1,con=+$('con').value,inv=$('inv').checked,mode=$('col').value;
-  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
-  ctx.font=FS+'px monospace';ctx.textBaseline='top';
-  if(mode!=='orig')ctx.fillStyle=mode;
-  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
-    const i=(y*cols+x)*4,r=d[i],g=d[i+1],b=d[i+2];
-    let l=(0.299*r+0.587*g+0.114*b)/255;
-    l=Math.min(1,Math.max(0,(l-0.5)*con+0.5));
-    if(inv)l=1-l;
-    const c=chars[Math.round(l*n)];
-    if(c===' ')continue;
-    if(mode==='orig')ctx.fillStyle='rgb('+r+','+g+','+b+')';
-    ctx.fillText(c,x*cw,y*ch);
+const oc=document.createElement('canvas'),octx=oc.getContext('2d');
+let kind=null,G=null,gifT0=0,gifPos=0,gifMs=0,frozen=false,changed=true,lastKey=null;
+
+function gifIndex(){
+  if(!frozen)gifPos=(performance.now()-gifT0)%G.total;
+  let a=0;for(let i=0;i<G.f.length;i++){a+=G.f[i].dur;if(gifPos<a)return i;}
+  return 0;
+}
+function getSource(){
+  if(kind==='video'){if(!v.videoWidth||v.readyState<2)return null;return {el:v,w:v.videoWidth,h:v.videoHeight,key:v.currentTime};}
+  if(kind==='gif'){const i=gifIndex();return {el:G.f[i].b,w:G.w,h:G.h,key:i};}
+  if(kind==='image'||kind==='gifimg'){
+    if(!im.complete||!im.naturalWidth||(kind==='gifimg'&&frozen))return null;
+    return {el:im,w:im.naturalWidth,h:im.naturalHeight,key:kind==='image'?0:performance.now()};
+  }
+  return null;
+}
+function sample(S,w,h){
+  if(samp.width!==w||samp.height!==h){samp.width=w;samp.height=h;}
+  sctx.fillStyle='#000';sctx.fillRect(0,0,w,h);sctx.drawImage(S.el,0,0,w,h);
+  const d=sctx.getImageData(0,0,w,h).data,n=w*h;
+  const R=new Float32Array(n),Gc=new Float32Array(n),B=new Float32Array(n);
+  for(let i=0,p=0;i<n;i++,p+=4){R[i]=d[p];Gc[i]=d[p+1];B[i]=d[p+2];}
+  return [R,Gc,B];
+}
+function addGlow(chs,w,h,rx,ry){
+  const glo=+$('glo').value/100;if(glo<=0)return;
+  for(const a of chs){
+    const bl=blur(blur(a,w,h,rx,ry),w,h,rx,ry);
+    for(let i=0;i<a.length;i++)a[i]=Math.min(255,a[i]+bl[i]*glo*1.5);
   }
 }
-let changed=true;
-['cols','con','set','col','inv'].forEach(id=>$(id).addEventListener('input',()=>{changed=true;$('cv').textContent=$('cols').value;$('ctv').textContent=$('con').value;}));
-function load(f){
+function renderRaster(S){
+  const W=+$('cols').value,H=Math.max(1,Math.round(W*S.h/S.w)),N=W*H;
+  const [R,Gc,B]=sample(S,W,H);
+  const r=Math.max(2,Math.round(W/60));addGlow([R,Gc,B],W,H,r,r);
+  const con=+$('con').value,bri=+$('bri').value,inv=$('inv').checked;
+  if(inv)for(let i=0;i<N;i++){R[i]=255-R[i];Gc[i]=255-Gc[i];B[i]=255-B[i];}
+  const lum=new Float32Array(N);
+  for(let i=0;i<N;i++){
+    let l=(0.299*R[i]+0.587*Gc[i]+0.114*B[i])/255;
+    l=(l-0.5)*con+0.5+bri;l=l<0?0:l>1?1:l;
+    lum[i]=l*255;
+  }
+  const on=dither(lum,W,H,$('algo').value),mode=$('col').value,base=mode==='orig'?null:hex(mode);
+  if(oc.width!==W||oc.height!==H){oc.width=W;oc.height=H;}
+  const img=octx.createImageData(W,H),p=img.data;
+  for(let i=0;i<N;i++){
+    const q=i*4;p[q+3]=255;
+    if(!on[i])continue;
+    if(base){p[q]=base[0];p[q+1]=base[1];p[q+2]=base[2];}
+    else{const m=Math.max(R[i],Gc[i],B[i])||1;p[q]=R[i]/m*255;p[q+1]=Gc[i]/m*255;p[q+2]=B[i]/m*255;}
+  }
+  octx.putImageData(img,0,0);
+  if(out.width!==W*PX||out.height!==H*PX){out.width=W*PX;out.height=H*PX;}
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(oc,0,0,W*PX,H*PX);
+}
+function renderSymbols(S){
+  const cols=+$('cols').value,rows=Math.max(1,Math.round(cols*S.h/S.w*0.5));
+  const ch=sample(S,cols,rows);addGlow(ch,cols,rows,4,2);
+  const [Rr,Gg,Bb]=ch,Rm=getRamp(),lv=Rm.d.length;
+  const con=+$('con').value,bri=+$('bri').value,gam=0.8*2.2,inv=$('inv').checked,mode=$('col').value,base=mode==='orig'?null:hex(mode);
+  if(inv)for(let i=0;i<Rr.length;i++){Rr[i]=255-Rr[i];Gg[i]=255-Gg[i];Bb[i]=255-Bb[i];}
+  const W=Math.round(cols*CW),H=Math.round(rows*CH);
+  if(out.width!==W||out.height!==H){out.width=W;out.height=H;}
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  ctx.font=FS+'px '+FONT;ctx.textBaseline='top';
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const i=y*cols+x,r=Rr[i],g=Gg[i],b=Bb[i];
+    let l=(0.299*r+0.587*g+0.114*b)/255;
+    l=Math.min(1,Math.max(0,(l-0.5)*con+0.5+bri));
+    const L=Math.pow(l,gam);
+    if(L<0.0004)continue;
+    const j=pick(Rm,L),k=Math.pow(Math.min(1,L/Rm.d[j]),1/2.2);
+    if(k<0.012)continue;
+    let cr,cg,cb;
+    if(base){cr=base[0];cg=base[1];cb=base[2];}
+    else{const m=Math.max(r,g,b)||1;cr=r/m*255;cg=g/m*255;cb=b/m*255;}
+    ctx.fillStyle='rgb('+(cr*k|0)+','+(cg*k|0)+','+(cb*k|0)+')';
+    ctx.fillText(Rm.c[j],x*CW,y*CH,CW);
+  }
+}
+function render(){
+  const S=getSource();if(!S)return;
+  if(S.key===lastKey&&!changed)return;
+  lastKey=S.key;changed=false;
+  if($('style').value==='r')renderRaster(S);else renderSymbols(S);
+}
+function loop(){requestAnimationFrame(loop);render();}
+
+const VAL={cols:'cv',con:'ctv',bri:'bv',glo:'lv'};
+function refresh(){
+  changed=true;
+  for(const k in VAL)$(VAL[k]).textContent=$(k).value;
+  $('own').hidden=$('set').value!=='custom';
+}
+['cols','con','bri','glo','algo','set','col','inv','own'].forEach(id=>$(id).addEventListener('input',refresh));
+function applyStyle(){
+  const s=$('style').value;
+  document.querySelectorAll('[data-s]').forEach(e=>e.hidden=e.dataset.s!==s);
+  $('cols').value=s==='r'?240:120;refresh();
+}
+$('style').addEventListener('input',applyStyle);applyStyle();
+
+function gifInfo(buf){
+  const a=new Uint8Array(buf);let n=0,ms=0;
+  for(let i=0;i<a.length-7;i++){
+    if(a[i]===0x21&&a[i+1]===0xF9&&a[i+2]===4){n++;let d=(a[i+4]|(a[i+5]<<8))*10;if(d<=10)d=100;ms+=d;i+=7;}
+  }
+  return {n,ms};
+}
+async function decodeGif(f){
+  const dec=new ImageDecoder({data:await f.arrayBuffer(),type:'image/gif'});
+  await dec.tracks.ready;
+  const n=dec.tracks.selectedTrack.frameCount,fr=[];let tot=0,w=0,h=0;
+  for(let i=0;i<n;i++){
+    const r=(await dec.decode({frameIndex:i})).image;
+    const sc=Math.min(1,640/r.displayWidth);w=Math.round(r.displayWidth*sc);h=Math.round(r.displayHeight*sc);
+    let dur=(r.duration||0)/1000;if(dur<=20)dur=100;
+    fr.push({b:await createImageBitmap(r,{resizeWidth:w,resizeHeight:h}),dur});tot+=dur;r.close();
+  }
+  return {f:fr,w,h,total:tot};
+}
+async function load(f){
   if(!f)return;
-  v.src=URL.createObjectURL(f);
-  $('hint').style.display='none';
-  v.play().catch(()=>{});$('pp').textContent='Пауза';changed=true;
+  const url=URL.createObjectURL(f);
+  $('hint').style.display='none';$('pp').textContent='Пауза';
+  frozen=false;G=null;lastKey=null;gifMs=0;
+  if(f.type.startsWith('image/')){
+    v.pause();v.removeAttribute('src');kind='image';
+    if(f.type==='image/gif'){
+      if('ImageDecoder' in window){try{G=await decodeGif(f);if(G.f.length>1){kind='gif';gifT0=performance.now();gifPos=0;}}catch(e){G=null;}}
+      if(kind==='image'){const g=gifInfo(await f.arrayBuffer());if(g.n>1){kind='gifimg';gifMs=g.ms;}}
+    }
+    if(kind!=='gif')im.src=url;
+  }else{
+    im.removeAttribute('src');kind='video';v.src=url;v.play().catch(()=>{});
+  }
+  $('pp').hidden=kind==='image';$('rec').hidden=kind==='image';changed=true;
 }
 $('file').onchange=e=>load(e.target.files[0]);
 ['dragover','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();if(ev==='drop')load(e.dataTransfer.files[0]);}));
-$('pp').onclick=()=>{if(v.paused){v.play();$('pp').textContent='Пауза';}else{v.pause();$('pp').textContent='Играть';}};
+$('pp').onclick=()=>{
+  if(kind==='gif'){frozen=!frozen;if(!frozen)gifT0=performance.now()-gifPos;}
+  else if(kind==='gifimg'){frozen=!frozen;}
+  else if(v.paused){v.play();}else{v.pause();}
+  $('pp').textContent=(kind==='video'?v.paused:frozen)?'Играть':'Пауза';
+};
 $('rec').onclick=()=>{
-  if(!v.videoWidth){$('note').textContent='Сначала выбери видео.';return;}
+  if(!kind||kind==='image'||(kind==='video'&&!v.videoWidth)){$('note').textContent='Запись нужна для видео и анимированных GIF. Сначала выбери такой файл.';return;}
   try{
     const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
-    const mr=new MediaRecorder(out.captureStream(30),{mimeType:mime,videoBitsPerSecond:4000000});
+    const mr=new MediaRecorder(out.captureStream(30),{mimeType:mime,videoBitsPerSecond:6000000});
     const chunks=[];
     mr.ondataavailable=e=>chunks.push(e.data);
     mr.onstop=()=>{
       v.loop=true;v.onended=null;$('rec').disabled=false;
-      const r=$('res');r.src=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));r.hidden=false;
-      $('note').textContent='Готово. Сохранить: правая кнопка по плееру → «Сохранить видео как…» (на телефоне долгое нажатие).';
+      const r=$('res'),u=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
+      r.src=u;r.hidden=false;$('dl').href=u;$('dl').hidden=false;
+      $('note').textContent='Готово. Нажми «Скачать видео» под плеером (или правая кнопка по плееру → «Сохранить видео как…»).';
     };
-    v.loop=false;v.currentTime=0;v.play();mr.start();
+    if(kind==='video'){v.loop=false;v.currentTime=0;v.play();v.onended=()=>mr.stop();}
+    else{frozen=false;$('pp').textContent='Пауза';setTimeout(()=>mr.stop(),(kind==='gif'?G.total:gifMs)+80);}
+    mr.start();
     $('rec').disabled=true;$('note').textContent='Идёт запись…';
-    v.onended=()=>mr.stop();
   }catch(e){$('note').textContent='Этот браузер не умеет записывать видео с канваса. Попробуй Chrome или Firefox.';$('rec').disabled=false;}
 };
-draw();
+$('png').onclick=()=>{
+  if(!kind){$('note').textContent='Сначала выбери файл.';return;}
+  out.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ascii.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
+};
+loop();
 </script>
 </body>
 </html>
